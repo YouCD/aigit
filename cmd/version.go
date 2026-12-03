@@ -14,7 +14,7 @@ var versionCmd = &cobra.Command{
 	Aliases: []string{"v", "-v", "-version", "--version"},
 	Short:   "Print the version of aigit",
 	Long:    "Print the current version of the aigit CLI tool.",
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(_ *cobra.Command, _ []string) {
 		if Version != "dev" {
 			fmt.Println(Version)
 			return

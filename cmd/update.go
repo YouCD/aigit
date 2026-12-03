@@ -1,7 +1,9 @@
 package cmd
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -14,6 +16,10 @@ import (
 )
 
 const updateCheckInterval = 24 * time.Hour
+
+// errUnexpectedReleaseStatus is wrapped when the GitHub releases API answers
+// with a non-200 status.
+var errUnexpectedReleaseStatus = errors.New("unexpected GitHub releases status")
 
 // latestReleaseURL points at the GitHub API endpoint for the newest aigit
 // release tag. Release builds override it at compile time with
@@ -91,10 +97,12 @@ func readUpdateState(path string) (updateCheckState, error) {
 	var st updateCheckState
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return st, err
+		return st, fmt.Errorf("reading update state: %w", err)
 	}
-	err = json.Unmarshal(data, &st)
-	return st, err
+	if err := json.Unmarshal(data, &st); err != nil {
+		return st, fmt.Errorf("parsing update state: %w", err)
+	}
+	return st, nil
 }
 
 func writeUpdateState(path, latest string) {
@@ -107,20 +115,25 @@ func writeUpdateState(path, latest string) {
 
 func fetchLatestTag() (string, error) {
 	client := &http.Client{Timeout: 2 * time.Second}
-	resp, err := client.Get(latestReleaseURL)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, latestReleaseURL, nil)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("creating release request: %w", err)
 	}
-	defer resp.Body.Close()
+	req.Header.Set("User-Agent", "aigit")
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("fetching latest release: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("unexpected status %s", resp.Status)
+		return "", fmt.Errorf("%w: %s", errUnexpectedReleaseStatus, resp.Status)
 	}
 
 	var release struct {
 		TagName string `json:"tag_name"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
-		return "", err
+		return "", fmt.Errorf("parsing release payload: %w", err)
 	}
 	return release.TagName, nil
 }

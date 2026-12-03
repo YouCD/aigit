@@ -23,14 +23,14 @@ var rootCmd = &cobra.Command{
 	Use:   "aigit",
 	Short: "Generate git commit message including title and body",
 	Long:  `AI Git Commi streamlines the git commit process by automatically generating meaningful and standardized commit messages.`,
-	PersistentPreRun: func(cmd *cobra.Command, args []string) {
+	PersistentPreRun: func(cmd *cobra.Command, _ []string) {
 		debug, _ := cmd.Flags().GetBool("debug")
 		if debug {
 			llm.Debug = true
 		}
 		updateNotice = startUpdateCheck(Version)
 	},
-	PersistentPostRun: func(cmd *cobra.Command, args []string) {
+	PersistentPostRun: func(_ *cobra.Command, _ []string) {
 		select {
 		case latest := <-updateNotice:
 			if latest == "" {

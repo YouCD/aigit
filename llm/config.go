@@ -2,9 +2,19 @@ package llm
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+)
+
+var (
+	errNoProviderConfigured  = errors.New("no provider configured; run: aigit auth add <api_key> <model> --base-url <url>")
+	errProviderNotConfigured = errors.New("provider is not configured")
+	errUnsupportedProvider   = errors.New("unsupported provider")
+	errAPIKeyRequired        = errors.New("API key is required for provider")
+	errBaseURLRequired       = errors.New("base URL is required for provider")
+	errModelRequired         = errors.New("model is required for provider")
 )
 
 type Provider struct {
@@ -103,27 +113,27 @@ func (c *Config) AddProvider(provider, apiKey string, endpoint ...string) error 
 func (c *Config) GetMessageGenerator() (MessageGenerator, error) {
 	provider := c.CurrentProvider
 	if provider == "" {
-		return nil, fmt.Errorf("no provider configured; run: aigit auth add <api_key> <model> --base-url <url>")
+		return nil, errNoProviderConfigured
 	}
 
 	p, exists := c.Providers[provider]
 	if !exists {
-		return nil, fmt.Errorf("provider %s is not configured", provider)
+		return nil, fmt.Errorf("%w: %s", errProviderNotConfigured, provider)
 	}
 
 	if provider != ProviderOpenAICompatible {
-		return nil, fmt.Errorf("unsupported provider: %s", provider)
+		return nil, fmt.Errorf("%w: %s", errUnsupportedProvider, provider)
 	}
 
 	if p.APIKey == "" {
-		return nil, fmt.Errorf("API key is required for %s provider", provider)
+		return nil, fmt.Errorf("%w: %s", errAPIKeyRequired, provider)
 	}
 	if p.BaseURL == "" {
-		return nil, fmt.Errorf("base URL is required for %s provider", provider)
+		return nil, fmt.Errorf("%w: %s", errBaseURLRequired, provider)
 	}
 	model := p.Endpoint
 	if model == "" {
-		return nil, fmt.Errorf("model is required for %s provider", provider)
+		return nil, fmt.Errorf("%w: %s", errModelRequired, provider)
 	}
 	return NewOpenAICompatibleGenerator(p.APIKey, model, p.BaseURL, c.Language, c.Emoji, c.Timeout), nil
 }

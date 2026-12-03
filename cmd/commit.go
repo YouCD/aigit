@@ -16,7 +16,7 @@ var commitCmd = &cobra.Command{
 	Use:   "commit",
 	Short: "Generate git commit message including title and body",
 	Long:  `Generate a git commit message using AI. Use --language (-l) flag to quickly switch language without modifying config.`,
-	Run: func(cmd *cobra.Command, args []string) {
+	Run: func(cmd *cobra.Command, _ []string) {
 		yes, _ := cmd.Flags().GetBool("yes")
 		language, _ := cmd.Flags().GetString("language")
 		timeoutSec, _ := cmd.Flags().GetInt("timeout")
@@ -233,5 +233,9 @@ func generateMessage(config *llm.Config, diffOutput []byte) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("error getting message generator: %w", err)
 	}
-	return generator.GenerateCommitMessage(string(truncated))
+	message, err := generator.GenerateCommitMessage(string(truncated))
+	if err != nil {
+		return "", fmt.Errorf("generating commit message: %w", err)
+	}
+	return message, nil
 }
